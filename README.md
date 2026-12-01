@@ -131,3 +131,7 @@ logger:
   logs:
     custom_components.battery_monitor_bm6: debug
 ```
+
+## Licence
+
+[MIT](LICENSE) © 2025 Rafał Drzymała (projet d'origine), © 2026 Marlboro62
