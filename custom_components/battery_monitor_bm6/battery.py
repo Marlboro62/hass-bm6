@@ -121,7 +121,8 @@ class BatteryRange:
     cvr: VoltageRange
     soc: VoltageRange
     sod: VoltageRange
-    # SoC/SoD : tension à partir de laquelle la batterie est vraiment en charge (None : plage soc)
+    # SoC/SoD : tension à partir de laquelle la batterie est vraiment en charge. None : la tension de
+    # charge se confond avec celle d'une batterie pleine au repos, « en charge » n'est jamais annoncé
     charging_min: float | None = None
     # SoC/SoD : courbe (tension au repos, pourcentage), par tension croissante. Elle remplace les
     # plages soc/sod quand la tension varie trop peu avec la charge pour un calcul linéaire
@@ -220,6 +221,7 @@ battery_voltage_ranges = {
         cvr=VoltageRange(6.8, 7.2),
         soc=VoltageRange(6.0, 6.3),
         sod=VoltageRange(5.8, 6.0),
+        charging_min=6.6,
     ),
     (BatteryType.FLA, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(10.5, 12.7),
@@ -234,24 +236,28 @@ battery_voltage_ranges = {
         cvr=VoltageRange(6.8, 7.2),
         soc=VoltageRange(6.0, 6.3),
         sod=VoltageRange(5.8, 6.0),
+        charging_min=6.6,
     ),
     (BatteryType.AGM, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(10.5, 12.6),
         cvr=VoltageRange(14.4, 14.7),
         soc=VoltageRange(12.0, 12.6),
         sod=VoltageRange(10.5, 12.0),
+        charging_min=13.2,
     ),
     (BatteryType.GEL, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(5.8, 6.3),
         cvr=VoltageRange(6.8, 7.2),
         soc=VoltageRange(6.0, 6.3),
         sod=VoltageRange(5.8, 6.0),
+        charging_min=6.6,
     ),
     (BatteryType.GEL, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(10.5, 12.6),
         cvr=VoltageRange(13.8, 14.4),
         soc=VoltageRange(12.0, 12.6),
         sod=VoltageRange(10.5, 12.0),
+        charging_min=13.2,
     ),
     # EFB 6V : plages 12V divisées par deux
     (BatteryType.EFB, BatteryVoltage.V6): BatteryRange(
@@ -275,24 +281,28 @@ battery_voltage_ranges = {
         cvr=VoltageRange(6.8, 7.2),
         soc=VoltageRange(5.8, 6.0),
         sod=VoltageRange(5.4, 5.8),
+        charging_min=6.8,
     ),
     (BatteryType.NiCd, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(10.8, 12.0),
         cvr=VoltageRange(13.6, 14.4),
         soc=VoltageRange(11.5, 12.0),
         sod=VoltageRange(10.8, 11.5),
+        charging_min=13.6,
     ),
     (BatteryType.NiMH, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(5.4, 6.0),
         cvr=VoltageRange(6.8, 7.2),
         soc=VoltageRange(5.8, 6.0),
         sod=VoltageRange(5.4, 5.8),
+        charging_min=6.8,
     ),
     (BatteryType.NiMH, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(10.8, 12.0),
         cvr=VoltageRange(13.6, 14.4),
         soc=VoltageRange(11.5, 12.0),
         sod=VoltageRange(10.8, 11.5),
+        charging_min=13.6,
     ),
     (BatteryType.LiIon, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(6.0, 7.2),
@@ -305,6 +315,7 @@ battery_voltage_ranges = {
         cvr=VoltageRange(14.4, 14.6),
         soc=VoltageRange(12.0, 13.5),
         sod=VoltageRange(10.0, 12.0),
+        charging_min=14.4,
     ),
     # LiFePO4 6V : plages 12V divisées par deux
     (BatteryType.LiFePO4, BatteryVoltage.V6): BatteryRange(
@@ -446,8 +457,6 @@ class Battery:
             return BatteryState.Idle
         if self._voltage <= battery_range.sod.max:
             return BatteryState.Discharging
-        if battery_range.charging_min is None and self.is_soc:
-            return BatteryState.Charging
         return BatteryState.Idle
 
     def _bm6_status_to_battery_state(self, state: Any) -> BatteryState:
@@ -528,6 +537,7 @@ class Battery:
                 cvr=VoltageRange(config_dict.get(CONF_CUSTOM_CVR_MIN), config_dict.get(CONF_CUSTOM_CVR_MAX)),
                 soc=VoltageRange(config_dict.get(CONF_CUSTOM_SOC_MIN), config_dict.get(CONF_CUSTOM_SOC_MAX)),
                 sod=VoltageRange(config_dict.get(CONF_CUSTOM_SOD_MIN), config_dict.get(CONF_CUSTOM_SOD_MAX)),
+                charging_min=config_dict.get(CONF_CUSTOM_CVR_MIN),
             ),
             state_algorithm=BatteryStateAlgorithm(state_algorithm),
         )
