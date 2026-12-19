@@ -51,6 +51,7 @@ Ce dépôt est un fork de [Rafciq/BM6](https://github.com/Rafciq/BM6), sous lice
 - **Choix du proxy Bluetooth** : un proxy précis peut être imposé pour chaque BM6. En mode « Automatique », tous les scanners sont essayés, du meilleur signal au moins bon.
 - **Type de batterie EFB 12 V** (Enhanced Flooded Battery, batteries start & stop).
 - **Plages FLA 12 V** revues, avec une détection de charge plus sensible.
+- **LiFePO4** : en SoC/SoD, pourcentage lu sur une courbe de tension au repos, et « en charge » seulement à partir de 13,8 V (pack 12 V).
 - **Corrections** : l'état renvoyé par l'appareil n'était jamais reconnu (toujours « inconnu »), et le capteur d'état de l'appareil plantait sur un code inconnu.
 - **Tension corrigée** (avec l'offset) utilisée dans l'historique et les statistiques.
 
@@ -119,6 +120,10 @@ Réglages disponibles :
 | État | `ok`, `low_voltage`, `under_voltage`, `discharging`, `idle`, `charging`, `over_voltage` |
 
 Capteurs de diagnostic, désactivés par défaut : RSSI, pourcentage et état renvoyés par l'appareil, scanner Bluetooth utilisé, accélération et décélération rapides.
+
+> Le pourcentage et l'état renvoyés par l'appareil sont calculés par le BM6 lui-même : le type de batterie choisi dans Home Assistant ne lui est jamais envoyé. Avec une batterie LiFePO4, il peut donc indiquer « en charge » alors qu'elle est au repos. Préférez l'algorithme SoC/SoD.
+
+> Le BM6 ne mesure pas le courant : l'état est déduit de la tension. En SoC/SoD, une LiFePO4 est « au repos » sous la tension de charge, même si elle alimente un appareil.
 
 Des déclencheurs d'appareil sur les changements d'état sont disponibles dans les automatisations.
 
