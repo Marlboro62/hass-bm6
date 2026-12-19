@@ -123,7 +123,7 @@ Capteurs de diagnostic, désactivés par défaut : RSSI, pourcentage et état re
 
 > Le pourcentage et l'état renvoyés par l'appareil sont calculés par le BM6 lui-même : le type de batterie choisi dans Home Assistant ne lui est jamais envoyé. Avec une batterie LiFePO4, il peut donc indiquer « en charge » alors qu'elle est au repos. Préférez l'algorithme SoC/SoD.
 
-> Le BM6 ne mesure pas le courant : l'état est déduit de la tension. En SoC/SoD, une LiFePO4 est « au repos » sous la tension de charge, même si elle alimente un appareil.
+> Le BM6 ne mesure pas le courant : l'état est déduit de la tension. En SoC/SoD, « en charge » n'apparaît qu'à partir d'une vraie tension de charge (13,2 V pour une batterie au plomb 12 V, début de la plage CVR pour une batterie personnalisée), et jamais pour les types LTO et Li-Ion 6 V. En SoC/SoD, une LiFePO4 est « au repos » sous la tension de charge, même si elle alimente un appareil.
 
 Des déclencheurs d'appareil sur les changements d'état sont disponibles dans les automatisations.
 
