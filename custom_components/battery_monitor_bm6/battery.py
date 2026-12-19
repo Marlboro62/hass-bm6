@@ -121,6 +121,11 @@ class BatteryRange:
     cvr: VoltageRange
     soc: VoltageRange
     sod: VoltageRange
+    # SoC/SoD : tension à partir de laquelle la batterie est vraiment en charge (None : plage soc)
+    charging_min: float | None = None
+    # SoC/SoD : courbe (tension au repos, pourcentage), par tension croissante. Elle remplace les
+    # plages soc/sod quand la tension varie trop peu avec la charge pour un calcul linéaire
+    rest_curve: tuple[tuple[float, float], ...] | None = None
 
     @property
     def is_dvr_less_cvr(self) -> bool:
@@ -179,6 +184,35 @@ class BatteryInfo:
         }
 
 
+def interpolate_percent(curve: tuple[tuple[float, float], ...], voltage: float) -> float:
+    """Pourcentage lu sur une courbe de repos, par interpolation linéaire entre deux points."""
+    if voltage <= curve[0][0]:
+        return float(curve[0][1])
+    for (v_low, p_low), (v_high, p_high) in zip(curve, curve[1:]):
+        if voltage <= v_high:
+            return round(p_low + (voltage - v_low) / (v_high - v_low) * (p_high - p_low), 1)
+    return float(curve[-1][1])
+
+
+# Courbe de repos LiFePO4, pack 12 V (4 cellules)
+LIFEPO4_REST_CURVE_12V = (
+    (10.0, 0),
+    (12.0, 9),
+    (12.5, 14),
+    (12.8, 17),
+    (12.9, 20),
+    (13.0, 30),
+    (13.1, 40),
+    (13.2, 70),
+    (13.3, 90),
+    (13.4, 99),
+    (14.0, 100),
+)
+# Pack 6 V (2 cellules) : mêmes cellules, tensions divisées par deux
+LIFEPO4_REST_CURVE_6V = tuple(
+    (voltage / 2, percent) for voltage, percent in LIFEPO4_REST_CURVE_12V
+)
+
 # Dictionary mapping battery types and voltages to their respective ranges
 battery_voltage_ranges = {
     (BatteryType.FLA, BatteryVoltage.V6): BatteryRange(
@@ -193,6 +227,7 @@ battery_voltage_ranges = {
         # On utilise une plage unique de 11.6V (0%) à 12.7V (100%)
         soc=VoltageRange(11.6, 12.7),
         sod=VoltageRange(11.6, 12.7),
+        charging_min=13.2,
     ),
     (BatteryType.AGM, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(5.8, 6.3),
@@ -218,6 +253,14 @@ battery_voltage_ranges = {
         soc=VoltageRange(12.0, 12.6),
         sod=VoltageRange(10.5, 12.0),
     ),
+    # EFB 6V : plages 12V divisées par deux
+    (BatteryType.EFB, BatteryVoltage.V6): BatteryRange(
+        dvr=VoltageRange(5.25, 6.35),
+        cvr=VoltageRange(6.6, 7.9),
+        soc=VoltageRange(5.9, 6.35),
+        sod=VoltageRange(5.9, 6.35),
+        charging_min=6.6,
+    ),
     # AJOUT EFB 12V
     (BatteryType.EFB, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(10.5, 12.7),
@@ -225,6 +268,7 @@ battery_voltage_ranges = {
         # On aligne soc et sod pour que le calcul soit identique au repos
         soc=VoltageRange(11.8, 12.7),
         sod=VoltageRange(11.8, 12.7),
+        charging_min=13.2,
     ),
     (BatteryType.NiCd, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(5.4, 6.0),
@@ -262,11 +306,22 @@ battery_voltage_ranges = {
         soc=VoltageRange(12.0, 13.5),
         sod=VoltageRange(10.0, 12.0),
     ),
+    # LiFePO4 6V : plages 12V divisées par deux
+    (BatteryType.LiFePO4, BatteryVoltage.V6): BatteryRange(
+        dvr=VoltageRange(6.0, 6.75),
+        cvr=VoltageRange(7.3, 7.5),
+        soc=VoltageRange(6.5, 6.75),
+        sod=VoltageRange(6.0, 6.5),
+        charging_min=6.9,
+        rest_curve=LIFEPO4_REST_CURVE_6V,
+    ),
     (BatteryType.LiFePO4, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(12.0, 13.5),
         cvr=VoltageRange(14.6, 15.0),
         soc=VoltageRange(13.0, 13.5),
         sod=VoltageRange(12.0, 13.0),
+        charging_min=13.8,
+        rest_curve=LIFEPO4_REST_CURVE_12V,
     ),
     (BatteryType.LTO, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(5.4, 6.6),
@@ -368,16 +423,32 @@ class Battery:
             self._state = BatteryState.UnderVoltage
         elif self._voltage > self.range.cvr.max:
             self._state = BatteryState.OverVoltage
-        elif (self.info.state_algorithm == BatteryStateAlgorithm.SoC_SoD and self.is_sod) or (
-            self.info.state_algorithm == BatteryStateAlgorithm.CVR_DVR and self.is_dvr
-        ):
+        elif self.info.state_algorithm == BatteryStateAlgorithm.SoC_SoD:
+            self._state = self._soc_sod_state()
+        elif self.is_dvr:
             self._state = BatteryState.Discharging
-        elif (self.info.state_algorithm == BatteryStateAlgorithm.SoC_SoD and self.is_soc) or (
-            self.info.state_algorithm == BatteryStateAlgorithm.CVR_DVR and self.is_cvr
-        ):
+        elif self.is_cvr:
             self._state = BatteryState.Charging
         else:
             self._state = BatteryState.Idle
+
+    def _soc_sod_state(self) -> BatteryState:
+        """État SoC/SoD d'une tension comprise entre la sous-tension et la surtension."""
+        battery_range = self.range
+        if (
+            battery_range.charging_min is not None
+            and self._voltage >= battery_range.charging_min
+        ):
+            return BatteryState.Charging
+        if battery_range.rest_curve is not None:
+            # Le BM6 ne mesure pas le courant : sous la tension de charge, la tension seule ne dit
+            # pas si la batterie se décharge
+            return BatteryState.Idle
+        if self._voltage <= battery_range.sod.max:
+            return BatteryState.Discharging
+        if battery_range.charging_min is None and self.is_soc:
+            return BatteryState.Charging
+        return BatteryState.Idle
 
     def _bm6_status_to_battery_state(self, state: Any) -> BatteryState:
         """Map the raw BM6 device status to a BatteryState.
@@ -406,28 +477,27 @@ class Battery:
         return state_mapping.get(bm6_state, BatteryState.Unknown)
 
     def _update_percent(self):
+        """Pourcentage calculé sur la seule tension, jamais sur l'état de la lecture précédente."""
         if self.info.state_algorithm == BatteryStateAlgorithm.By_Device:
             return
-        elif self.info.state_algorithm == BatteryStateAlgorithm.SoC_SoD:
-            if self.is_soc:
-                self._percent = self.soc
-            elif self.is_sod:
-                self._percent = self.sod
-            elif self.state == BatteryState.Idle:
-                self._percent = 100
-            else:
-                self._percent = 0
-        elif self.info.state_algorithm == BatteryStateAlgorithm.CVR_DVR:
-            if self.is_cvr:
-                self._percent = self.cvr
-            elif self.is_dvr:
-                self._percent = self.dvr
-            elif self.state == BatteryState.Idle:
-                self._percent = 100
-            else:
-                self._percent = 0
+        if self._voltage is None:
+            self._percent = None
+            return
+        battery_range = self.range
+        if self.info.state_algorithm == BatteryStateAlgorithm.SoC_SoD:
+            if battery_range.rest_curve is not None:
+                self._percent = interpolate_percent(battery_range.rest_curve, self._voltage)
+                return
+            upper, lower = battery_range.soc, battery_range.sod
         else:
-            self._percent = 0
+            upper, lower = battery_range.cvr, battery_range.dvr
+        if upper.in_range(self._voltage):
+            self._percent = upper.calc_percent(self._voltage)
+        elif lower.in_range(self._voltage):
+            self._percent = lower.calc_percent(self._voltage)
+        else:
+            # sous les plages : batterie vide ; entre ou au-dessus des plages : pleine
+            self._percent = 0 if self._voltage < lower.min else 100
 
     def get_diagnostic_data(self) -> dict[str, Any]:
         return {
