@@ -127,6 +127,13 @@ class BatteryRange:
     # SoC/SoD : courbe (tension au repos, pourcentage), par tension croissante. Elle remplace les
     # plages soc/sod quand la tension varie trop peu avec la charge pour un calcul linéaire
     rest_curve: tuple[tuple[float, float], ...] | None = None
+    # SoC/SoD : plage unique du pourcentage, de 0 à 100 % (None : du bas de sod au haut de soc)
+    percent_range: VoltageRange | None = None
+
+    @property
+    def soc_sod_percent_range(self) -> VoltageRange:
+        """Plage du pourcentage SoC/SoD : une seule, pour qu'il ne retombe pas à 0 % entre sod et soc."""
+        return self.percent_range or VoltageRange(self.sod.min, self.soc.max)
 
     @property
     def is_dvr_less_cvr(self) -> bool:
@@ -237,6 +244,7 @@ battery_voltage_ranges = {
         soc=VoltageRange(6.0, 6.3),
         sod=VoltageRange(5.8, 6.0),
         charging_min=6.6,
+        percent_range=VoltageRange(5.9, 6.4),
     ),
     (BatteryType.AGM, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(10.5, 12.6),
@@ -244,6 +252,7 @@ battery_voltage_ranges = {
         soc=VoltageRange(12.0, 12.6),
         sod=VoltageRange(10.5, 12.0),
         charging_min=13.2,
+        percent_range=VoltageRange(11.8, 12.8),
     ),
     (BatteryType.GEL, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(5.8, 6.3),
@@ -251,6 +260,7 @@ battery_voltage_ranges = {
         soc=VoltageRange(6.0, 6.3),
         sod=VoltageRange(5.8, 6.0),
         charging_min=6.6,
+        percent_range=VoltageRange(5.9, 6.4),
     ),
     (BatteryType.GEL, BatteryVoltage.V12): BatteryRange(
         dvr=VoltageRange(10.5, 12.6),
@@ -258,6 +268,7 @@ battery_voltage_ranges = {
         soc=VoltageRange(12.0, 12.6),
         sod=VoltageRange(10.5, 12.0),
         charging_min=13.2,
+        percent_range=VoltageRange(11.8, 12.8),
     ),
     # EFB 6V : plages 12V divisées par deux
     (BatteryType.EFB, BatteryVoltage.V6): BatteryRange(
@@ -497,9 +508,12 @@ class Battery:
             if battery_range.rest_curve is not None:
                 self._percent = interpolate_percent(battery_range.rest_curve, self._voltage)
                 return
-            upper, lower = battery_range.soc, battery_range.sod
-        else:
-            upper, lower = battery_range.cvr, battery_range.dvr
+            # calc_percent : 100 au-dessus de la plage, None en dessous
+            self._percent = (
+                battery_range.soc_sod_percent_range.calc_percent(self._voltage) or 0
+            )
+            return
+        upper, lower = battery_range.cvr, battery_range.dvr
         if upper.in_range(self._voltage):
             self._percent = upper.calc_percent(self._voltage)
         elif lower.in_range(self._voltage):
