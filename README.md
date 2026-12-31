@@ -29,13 +29,12 @@
 # Battery Monitor BM6 pour Home Assistant
 
 [![Release](https://img.shields.io/github/v/release/Marlboro62/hass-bm6)](https://github.com/Marlboro62/hass-bm6/releases)
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
 [![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Licence](https://img.shields.io/github/license/Marlboro62/hass-bm6)](LICENSE)
 [![Home Assistant 2026.10+](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-41BDF5.svg)](https://www.home-assistant.io/)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Marlboro62/hass-bm6/hassfest.yaml?branch=main&label=CI)](https://github.com/Marlboro62/hass-bm6/actions/workflows/hassfest.yaml)
-[![Validation HACS](https://img.shields.io/github/actions/workflow/status/Marlboro62/hass-bm6/hacs.yaml?branch=main&label=HACS)](https://github.com/Marlboro62/hass-bm6/actions/workflows/hacs.yaml)
+[![Validation Marketplace](https://img.shields.io/github/actions/workflow/status/Marlboro62/hass-bm6/hacs.yaml?branch=main&label=Marketplace)](https://github.com/Marlboro62/hass-bm6/actions/workflows/hacs.yaml)
 [![Activité des commits](https://img.shields.io/github/commit-activity/y/Marlboro62/hass-bm6)](https://github.com/Marlboro62/hass-bm6/commits/main)
 
 <img src="images/icon.png" alt="Icône" width="96" align="right">
@@ -62,17 +61,10 @@ Ce dépôt est un fork de [Rafciq/BM6](https://github.com/Rafciq/BM6), sous lice
 
 ## Installation
 
-### Avec la Marketplace (Home Assistant 2026.11 et plus récent)
+### Avec le Marketplace
 
-1. **Paramètres → Marketplace**, puis **Add from link** (en haut à droite).
-2. Collez `https://github.com/Marlboro62/hass-bm6` et choisissez le type **Integration**.
-3. Installez **Battery Monitor BM6**, puis redémarrez Home Assistant.
-
-### Avec HACS (Home Assistant 2026.10)
-
-1. Dans HACS, ouvrez le menu ⋮ en haut à droite, puis **Dépôts personnalisés**.
-2. Ajoutez `https://github.com/Marlboro62/hass-bm6` avec le type **Intégration**.
-3. Installez **Battery Monitor BM6**, puis redémarrez Home Assistant.
+1. Ouvrez **Paramètres → Marketplace** (appelé HACS avant la version 2026.11) et cherchez **Battery Monitor BM6**.
+2. Installez-la, puis redémarrez Home Assistant.
 
 ### Manuellement
 
@@ -82,15 +74,15 @@ Copiez le dossier `custom_components/battery_monitor_bm6` dans le dossier `custo
 
 Depuis la version **2027.2.0**, le domaine de l'intégration est `battery_monitor_bm6` (auparavant `bm6`, comme l'intégration d'origine). Pour Home Assistant, c'est une nouvelle intégration : vos BM6 doivent être ajoutés de nouveau.
 
-La Marketplace (ou HACS) refuse la simple mise à jour et affiche :
+Le Marketplace refuse la simple mise à jour et affiche :
 *« Marlboro62/hass-bm6 changed its domain from bm6 to battery_monitor_bm6, uninstall it and install it again. »*
 C'est normal : il faut désinstaller puis réinstaller.
 
 1. Faites une sauvegarde.
 2. Supprimez vos BM6 de l'ancienne intégration : **Paramètres → Appareils et services → Battery Monitor BM6 → ⋮ → Supprimer**.
-3. Désinstallez l'ancienne version : **Paramètres → Marketplace**, cherchez `hass-bm6`, **⋮ → Désinstaller** (avec HACS : même menu dans HACS).
+3. Désinstallez l'ancienne version : **Paramètres → Marketplace**, cherchez `hass-bm6`, **⋮ → Désinstaller**.
 4. Redémarrez Home Assistant.
-5. Réinstallez **Battery Monitor BM6** depuis la Marketplace (voir [Installation](#installation)), puis redémarrez Home Assistant.
+5. Réinstallez **Battery Monitor BM6** depuis le Marketplace (voir [Installation](#installation)), puis redémarrez Home Assistant.
 6. Ajoutez vos BM6 : ils sont découverts automatiquement, ou **Ajouter une intégration → Battery Monitor BM6**.
 7. Les entités sont recréées : mettez à jour vos tableaux de bord et automatisations si leurs noms ont changé.
 
